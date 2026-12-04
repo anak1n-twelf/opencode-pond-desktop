@@ -173,7 +173,6 @@ Electron's main process.
 - [ascii-pond](https://github.com/stqfdyr/ascii-pond) — stqfdyr, MIT. See `vendor/LICENSE`.
 - [ascii-sharks](https://github.com/stackedlol/ascii-sharks) — drewdi, MIT. See
   `vendor/LICENSE.ascii-sharks`.
-- Original pond design: T3 Code's `t3code-pond`.
 
 ## License
 

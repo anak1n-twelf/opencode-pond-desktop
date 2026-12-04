@@ -175,7 +175,6 @@ proceso principal de Electron.
 - [ascii-pond](https://github.com/stqfdyr/ascii-pond) — stqfdyr, MIT. Ver `vendor/LICENSE`.
 - [ascii-sharks](https://github.com/stackedlol/ascii-sharks) — drewdi, MIT. Ver
   `vendor/LICENSE.ascii-sharks`.
-- Diseño original del estanque: `t3code-pond` de T3 Code.
 
 ## Licencia
 
