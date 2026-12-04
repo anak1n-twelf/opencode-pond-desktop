@@ -79,8 +79,8 @@ Plugin buttons in the sidebar footer render as ghost icons in a row, with their 
 1. Clone the repo outside the OpenCode installation and build it:
 
    ```powershell
-   git clone https://github.com/anak1n-twelf/opencode-pond-desktop.git D:\Opencode\opencode-pond-desktop
-   cd D:\Opencode\opencode-pond-desktop
+   git clone https://github.com/anak1n-twelf/opencode-pond-desktop.git %USERPROFILE%\opencode-pond-desktop
+   cd %USERPROFILE%\opencode-pond-desktop
    npm install
    npm run build
    ```
@@ -88,7 +88,7 @@ Plugin buttons in the sidebar footer render as ghost icons in a row, with their 
 2. Add the folder to `opencode.jsonc`:
 
    ```jsonc
-   "plugins": ["D:/Opencode/opencode-pond-desktop"]
+   "plugins": ["C:/Users/you/opencode-pond-desktop"]
    ```
 
 3. Enable **ASCII Pond** in Settings › Extensions › Plugins and reload the app.
