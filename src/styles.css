@@ -1,0 +1,1258 @@
+/* ==========================================================================
+   OpenCode Desktop · ASCII Pond
+   Layers, back to front:
+     #oc-pond-root  wallpaper · koi/sharks · frame tint (+ background blur)
+     #root          the app, whose surfaces become translucent "materials"
+   Nothing is ever drawn above the app, so text and controls stay crisp.
+   Selectors come from the OpenCode Desktop 2.4.1 renderer.
+   ========================================================================== */
+
+#oc-pond-root {
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  display: none;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+/* OpenCode paints its page near-black inline (`html { background-color }`), and the
+   surfaces below clear it. In light themes that left the pond, the wallpaper's
+   edges and every translucent light surface sitting on black: give the pond the
+   theme's own page colour. Dark keeps the window's black, as before. */
+html[data-color-scheme="light"] #oc-pond-root {
+  background: var(--v2-background-bg-deep, #f3f3f3);
+}
+
+#oc-pond-root > * {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+
+#oc-pond-wall {
+  z-index: 0;
+  opacity: 0;
+  background-position: center;
+  background-repeat: no-repeat;
+  background-size: cover;
+  transition: opacity 0.35s ease;
+}
+
+#oc-pond-koi,
+#oc-pond-sharks {
+  z-index: 1;
+  display: none;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+}
+
+/* Background blur: frosts the whole backdrop, behind every surface. */
+#oc-pond-blur {
+  z-index: 2;
+  backdrop-filter: blur(var(--ocpp-blur, 0px)) saturate(1.12);
+  -webkit-backdrop-filter: blur(var(--ocpp-blur, 0px)) saturate(1.12);
+}
+
+/* Sidebar & top bar material. The runtime clips it to an L shape (left
+   sidebar column + the strip above the panels, window buttons included), so it
+   never darkens what shows through the content panels. */
+#oc-pond-tint {
+  z-index: 3;
+  /* Solid colour + compositor opacity: the slider changes only the opacity, never a repaint.
+     The runtime sizes the L shape (with its rounded inner corner) and keeps it in sync with
+     panel resizes. */
+  background: var(--ocpp-frame-solid, transparent);
+  opacity: var(--ocpp-frame-alpha, 0);
+  clip-path: polygon(0 0, 0 0, 0 0);
+  pointer-events: none;
+  will-change: opacity;
+  transform: translateZ(0);
+}
+
+/* --------------------------------------------------------------------------
+   Surfaces. `ocpp-active` exists only while a mode is on: "Off" leaves
+   OpenCode exactly as shipped.
+   -------------------------------------------------------------------------- */
+
+/*
+ * How surfaces work. OpenCode paints many inner layers (sticky bars, fades,
+ * tab strips, sidebar rows, header blocks) with its page colors `bg-deep` and
+ * `bg-base`. Inside a translucent surface those tokens are redefined as
+ * transparent, so every inner layer follows the surface instead of punching an
+ * opaque block into it. Our own --ocpp-* colors are resolved on <html>, before
+ * the override, so surfaces still get their real tinted color.
+ */
+
+/* Frame & sidebar: `bg-deep` is the frame color everywhere in the app (title
+   bar, sidebar, row fills via --tab-base, tab-strip fades, pill hovers). */
+/* Glass tones. Dark glass: faint light rims and deep shadows. Light glass: a white
+   top highlight, a soft dark rim and shadows a third as heavy, so panels read as
+   frosted sheets instead of grimy cut-outs. */
+html.ocpp-active {
+  --ocpp-rim: color-mix(in srgb, var(--v2-text-text-base, #fff) 7%, transparent);
+  --ocpp-rim-strong: color-mix(in srgb, var(--v2-text-text-base, #fff) 12%, transparent);
+  --ocpp-hi: color-mix(in srgb, var(--v2-text-text-base, #fff) 6%, transparent);
+  --ocpp-shadow-k: 1;
+}
+
+html.ocpp-active[data-color-scheme="light"] {
+  --ocpp-rim: color-mix(in srgb, var(--v2-text-text-base, #000) 9%, transparent);
+  --ocpp-rim-strong: color-mix(in srgb, var(--v2-text-text-base, #000) 14%, transparent);
+  --ocpp-hi: rgb(255 255 255 / 0.65);
+  --ocpp-shadow-k: 0.32;
+}
+
+html.ocpp-active #root {
+  /* Both the raw token and Tailwind's copy, which is resolved on :root. */
+  --v2-background-bg-deep: transparent;
+  --color-v2-background-bg-deep: transparent;
+  position: relative;
+  z-index: 1;
+}
+
+html.ocpp-active,
+html.ocpp-active body,
+html.ocpp-active #root,
+html.ocpp-active #root > div,
+html.ocpp-active [data-slot="titlebar-v2"],
+html.ocpp-active [data-slot="vertical-tabs-mount"],
+html.ocpp-active [data-slot="vertical-tabs-panel"],
+html.ocpp-active [data-slot="vertical-tabs-sidebar"] {
+  background: transparent !important;
+}
+
+html.ocpp-active [data-slot="titlebar-tabs-fade-left"],
+html.ocpp-active [data-slot="titlebar-tabs-fade-right"] {
+  display: none;
+}
+
+/* Things that float over text (menus, dialogs, the collapsed-sidebar peek) are always
+   frosted, at least 18px, whatever the background blur says: at blur 0 a translucent
+   menu let the text behind it read straight through its items. They are small and short-
+   lived, so the filter costs nothing worth saving. */
+html.ocpp-active {
+  --ocpp-overlay-blur: max(var(--ocpp-blur-soft, 0px), 18px);
+}
+
+html.ocpp-active [data-slot="vertical-tabs-peek-surface"] {
+  background: var(--ocpp-panel-bg) !important;
+  backdrop-filter: blur(var(--ocpp-overlay-blur)) saturate(1.2);
+  -webkit-backdrop-filter: blur(var(--ocpp-overlay-blur)) saturate(1.2);
+}
+
+/* Content surfaces: inner `bg-base` layers go clear. */
+html.ocpp-active :is(
+  [data-slot="session-chat-panel"],
+  [data-slot="home-panel"],
+  [data-component="new-session"],
+  [data-slot="session-side-pane"],
+  #review-panel,
+  #bottom-panel,
+  #browser-panel,
+  .settings-screen
+) {
+  --v2-background-bg-base: transparent;
+  --color-v2-background-bg-base: transparent;
+}
+
+/* Clip the scrolling body at the sticky header's lower edge. The wallpaper
+   remains visible through the header, including while scrolling. */
+html.ocpp-active .settings-tab-header {
+  background: transparent !important;
+}
+
+html.ocpp-active .settings-tab-header::before {
+  display: none;
+}
+
+/* The host's sticky header has no z-index, so any card or block that makes its own layer (glass cards, a
+   plugin page with container queries) painted over it while scrolling. Keep it above the page, always. */
+.settings-tab-header {
+  z-index: 10;
+}
+
+html.ocpp-active .settings-tab-header + .settings-tab-body {
+  clip-path: var(--ocpp-settings-body-clip, none);
+}
+
+/* Settings cards: their own material, denser than the screen around them. */
+html.ocpp-active .settings-screen :is([data-component="settings-list"], .settings-workspaces-sessions) {
+  background-color: var(--ocpp-card-bg) !important;
+}
+
+html.ocpp-active.ocpp-glass .settings-screen [data-component="settings-list"] {
+  box-shadow:
+    inset 0 0 0 1px var(--ocpp-rim),
+    inset 0 1px 0 var(--ocpp-hi) !important;
+}
+
+/* Side panel content: cards (Tasks, Review, Browser…) and the selected tab
+   become glass instead of solid blocks. */
+html.ocpp-active :is(#review-panel, #bottom-panel) {
+  --color-v2-background-bg-layer-01: color-mix(in srgb, var(--v2-background-bg-layer-01) 55%, transparent);
+  --surface-base-active: color-mix(in srgb, var(--v2-text-text-base, #fff) 10%, transparent);
+  --surface-base-hover: color-mix(in srgb, var(--v2-text-text-base, #fff) 6%, transparent);
+}
+
+html.ocpp-active :is(#review-panel, #bottom-panel) [data-slot="tabs-trigger-wrapper"]:has([data-selected]) {
+  background-color: color-mix(in srgb, var(--v2-text-text-base, #fff) 10%, transparent) !important;
+}
+
+/* The header's drag strip paints a second copy of the panel color. */
+html.ocpp-active [data-slot="session-header-drag"] {
+  background: transparent !important;
+}
+
+/* Sticky session header: the conversation scrolls under it, so it gets a light
+   frosted material rather than a solid bar or nothing at all. */
+html.ocpp-active [data-session-title] > div {
+  background: transparent !important;
+  backdrop-filter: blur(16px) saturate(1.15);
+  -webkit-backdrop-filter: blur(16px) saturate(1.15);
+  border-bottom: 1px solid color-mix(in srgb, var(--v2-text-text-base, #fff) 6%, transparent);
+}
+
+/* Things that float over content inside those surfaces keep a readable,
+   frosted material instead of going clear. */
+html.ocpp-active :is([data-slot="session-chat-panel"], [data-slot="home-panel"], [data-component="new-session"], [data-slot="session-side-pane"], #bottom-panel)
+  :is(
+    [data-component="composer-suggestions"],
+    [data-component="home-session-search-panel"],
+    [data-floating-overlay],
+    [role="status"][class*="elevation"],
+    [class*="elevation-floating"]
+  ) {
+  background: var(--ocpp-panel-bg) !important;
+  backdrop-filter: blur(16px) saturate(1.1);
+  -webkit-backdrop-filter: blur(16px) saturate(1.1);
+}
+
+/* Sticky bars that content scrolls under: frosted, so text behind them blurs
+   away instead of overlapping. */
+html.ocpp-active :is([data-slot="session-chat-panel"], [data-slot="home-panel"], [data-slot="session-side-pane"], #bottom-panel)
+  :is(.sticky.bg-v2-background-bg-base:not([data-slot="tabs-list"] *), [data-slot="session-turn-diffs-header"], [data-slot="session-review-header"], [data-slot="session-review-change-summary"]) {
+  background: color-mix(in srgb, var(--ocpp-chat-bg) 60%, transparent) !important;
+  backdrop-filter: blur(14px) saturate(1.1);
+  -webkit-backdrop-filter: blur(14px) saturate(1.1);
+}
+
+/* The header fade was a solid-color gradient; on glass it only adds a dark band. */
+html.ocpp-active .session-header-fade {
+  display: none;
+}
+
+/* Trays docked to the composer read as part of it. */
+html.ocpp-active :is([data-component="session-queue-panel"], [data-component="session-go-limit-tray"], [data-component="subagent-bar"]) {
+  background: var(--ocpp-composer-bg) !important;
+}
+
+/* Conversation: the middle panel and the new-session home. */
+/* `:not([data-slot])` skips siblings like the header drag strip, which would
+   otherwise paint a second copy of the panel. */
+html.ocpp-active [data-slot="session-chat-panel"] > div:not([data-slot]),
+html.ocpp-active [data-slot="home-panel"],
+html.ocpp-active [data-component="new-session"] {
+  background: var(--ocpp-chat-bg) !important;
+}
+
+/* Tables, code blocks, diagrams and the conversation's inset blocks share one
+   translucent material, so the wallpaper shows evenly and none of them punches
+   an opaque dark rectangle into the glass. `--ocpp-inset-bg` follows the
+   surface that holds it: the chat tint, or the side panel's inside #review-panel. */
+html.ocpp-active {
+  --ocpp-inset-bg: color-mix(in srgb, var(--ocpp-panel-bg) 85%, var(--v2-background-bg-layer-01));
+}
+
+html.ocpp-active :is([data-slot="session-chat-panel"], [data-slot="home-panel"], [data-component="new-session"]) {
+  --ocpp-inset-bg: color-mix(in srgb, var(--ocpp-chat-bg) 85%, var(--v2-background-bg-layer-01));
+}
+
+html.ocpp-active :is(#review-panel, #bottom-panel) {
+  --ocpp-inset-bg: color-mix(in srgb, var(--ocpp-right-bg) 85%, var(--v2-background-bg-layer-01));
+}
+
+/* The code block and its copy-toolbar gradient read this token. Shell blocks
+   get their own token in the app stylesheet, so give them the same material. */
+html.ocpp-active [data-component="markdown"] {
+  --color-background-stronger: var(--ocpp-inset-bg);
+  --markdown-shell-code-background: var(--ocpp-inset-bg);
+}
+
+html.ocpp-active [data-component="markdown"] [data-component="markdown-table"] {
+  background: var(--ocpp-inset-bg) !important;
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--v2-text-text-base) 9%, transparent);
+}
+
+html.ocpp-active [data-component="markdown"] [data-component="markdown-table"] tbody {
+  background: transparent !important;
+  box-shadow: none;
+}
+
+html.ocpp-active [data-component="markdown"] [data-component="markdown-table"] tbody tr:not(:last-child) td {
+  border-bottom-color: color-mix(in srgb, var(--v2-border-border-muted) 65%, transparent);
+}
+
+html.ocpp-active [data-component="markdown"] [data-component="markdown-mermaid"] {
+  background: var(--ocpp-inset-bg) !important;
+}
+
+/* Blocks in the conversation that draw a solid material of their own: diffs,
+   expanded shell output, task cards and error text. Same inset, no black box. */
+html.ocpp-active [data-slot="session-chat-panel"] [data-slot="session-turn-diff-view"],
+html.ocpp-active [data-slot="session-chat-panel"] [data-component="task-tool-card"],
+html.ocpp-active [data-slot="session-chat-panel"] [data-component="error-details"] [data-slot="error-details-text"] {
+  background: var(--ocpp-inset-bg) !important;
+}
+
+html.ocpp-active [data-slot="session-chat-panel"]
+  [data-component="bash-output"][data-variant="shell"]
+  [data-slot="bash-result"] {
+  --bash-section-background: var(--ocpp-inset-bg);
+  background: var(--ocpp-inset-bg) !important;
+}
+
+/* A hovered or focused task card keeps its highlight on the inner surface. */
+html.ocpp-active [data-slot="session-chat-panel"]
+  [data-component="task-tool-card"]:is(:hover, :focus-visible)
+  [data-component="task-tool-surface"] {
+  background: color-mix(in srgb, var(--ocpp-inset-bg) 78%, var(--v2-text-text-base) 6%) !important;
+}
+
+/* Never stack two conversation layers if the new-chat card sits in the home panel. */
+html.ocpp-active [data-slot="home-panel"] [data-component="new-session"] {
+  background: transparent !important;
+}
+
+/* Composer: only the prompt box itself. `.sc-composer` is the Side chat plugin's
+   composer, styled as one with the main one. */
+html.ocpp-active :is([data-component="composer"], .sc-composer) {
+  background: var(--ocpp-composer-bg) !important;
+}
+
+html.ocpp-active [data-component="session-composer-dock"] {
+  background: transparent !important;
+  box-shadow: none !important;
+}
+
+/* Side panel + bottom terminal. Only the outer layer is tinted; everything
+   inside follows it through the token override above. */
+html.ocpp-active #review-panel,
+html.ocpp-active #bottom-panel {
+  background: var(--ocpp-right-bg) !important;
+}
+
+/* A side pane outside #review-panel (other layouts) tints itself; inside it,
+   it stays clear so the two never stack. */
+html.ocpp-active [data-slot="session-side-pane"]:not(#review-panel *) {
+  background: var(--ocpp-right-bg) !important;
+}
+
+/* Menus and dialogs: the "Menus & dialogs" material, always frosted (see above). */
+html.ocpp-active [data-component="menu-v2-content"],
+html.ocpp-active [data-slot="dialog-container"] {
+  background: var(--ocpp-panel-bg) !important;
+  backdrop-filter: blur(var(--ocpp-overlay-blur)) saturate(1.2) !important;
+  -webkit-backdrop-filter: blur(var(--ocpp-overlay-blur)) saturate(1.2) !important;
+}
+
+/* Settings is a page, not an overlay: it follows the background blur. */
+html.ocpp-active .settings-screen {
+  background: var(--ocpp-panel-bg) !important;
+  backdrop-filter: blur(var(--ocpp-blur-soft, 12px)) saturate(1.1) !important;
+  -webkit-backdrop-filter: blur(var(--ocpp-blur-soft, 12px)) saturate(1.1) !important;
+}
+
+/* --------------------------------------------------------------------------
+   Glass edges: hairline light borders, depth shadows and focus glow.
+   -------------------------------------------------------------------------- */
+
+html.ocpp-active.ocpp-glass [data-slot="session-chat-panel"] > div:not([data-slot]),
+html.ocpp-active.ocpp-glass [data-slot="home-panel"],
+html.ocpp-active.ocpp-glass [data-component="new-session"],
+html.ocpp-active.ocpp-glass #review-panel,
+html.ocpp-active.ocpp-glass #bottom-panel {
+  box-shadow:
+    inset 0 0 0 1px var(--ocpp-rim),
+    inset 0 1px 0 var(--ocpp-hi),
+    0 18px 50px -30px rgb(0 0 0 / calc(0.55 * var(--ocpp-shadow-k))) !important;
+}
+
+html.ocpp-active.ocpp-glass :is([data-component="composer"], .sc-composer) {
+  border: 1px solid var(--ocpp-rim-strong) !important;
+  box-shadow:
+    0 24px 60px -30px rgb(0 0 0 / calc(0.6 * var(--ocpp-shadow-k))),
+    inset 0 1px 0 var(--ocpp-hi) !important;
+  backdrop-filter: blur(var(--ocpp-blur-soft, 12px)) saturate(1.3) !important;
+  -webkit-backdrop-filter: blur(var(--ocpp-blur-soft, 12px)) saturate(1.3) !important;
+  /* No background here: the surface colour is live while its slider moves, and a fade made
+     the composer trail behind the thumb. */
+  transition: border-color 0.18s ease, box-shadow 0.18s ease;
+}
+
+html.ocpp-active.ocpp-glass :is([data-component="composer"], .sc-composer):focus-within {
+  border-color: color-mix(in srgb, var(--v2-border-border-focus, #4da3e8) 55%, transparent) !important;
+  box-shadow:
+    0 26px 64px -30px rgb(0 0 0 / calc(0.75 * var(--ocpp-shadow-k))),
+    0 0 0 3px color-mix(in srgb, var(--v2-border-border-focus, #4da3e8) 16%, transparent),
+    inset 0 1px 0 var(--ocpp-hi) !important;
+}
+
+html.ocpp-active.ocpp-glass [data-component="menu-v2-content"],
+html.ocpp-active.ocpp-glass [data-slot="dialog-container"] {
+  border: 1px solid var(--ocpp-rim-strong) !important;
+  box-shadow:
+    0 34px 90px -40px rgb(0 0 0 / calc(0.9 * var(--ocpp-shadow-k))),
+    inset 0 1px 0 var(--ocpp-hi) !important;
+}
+
+/* Blur at 0: no backdrop filters for the large, always-visible surfaces. Even blur(0px)
+   makes the compositor re-render a full-window filter on every frame of the koi/sharks.
+   Overlays (menus, dialogs, peek) keep their frost: see --ocpp-overlay-blur. */
+html.ocpp-noblur #oc-pond-blur {
+  display: none;
+}
+
+html.ocpp-active.ocpp-noblur :is(
+  [data-component="composer"],
+  .sc-composer,
+  .settings-screen
+) {
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+}
+
+/* The OS asks for less transparency: keep the art, make every surface solid. */
+@media (prefers-reduced-transparency: reduce) {
+  html.ocpp-active {
+    --ocpp-chat-bg: var(--v2-background-bg-base) !important;
+    --ocpp-composer-bg: var(--v2-background-bg-base) !important;
+    --ocpp-right-bg: var(--v2-background-bg-base) !important;
+    --ocpp-panel-bg: var(--v2-background-bg-layer-01) !important;
+  }
+}
+
+/* --------------------------------------------------------------------------
+   Custom title on the new-session screen. Sizes are in container units of the
+   wordmark column: OpenCode's logo box is 80% wide at a 234:42 ratio, so its
+   height is 0.8 × 42/234 ≈ 14.36cqw. At size 1 our block letters match it.
+   -------------------------------------------------------------------------- */
+[data-component="new-session-wordmark"][data-ocpp-title] {
+  position: relative;
+  container-type: inline-size;
+}
+
+.ocpp-brand {
+  position: absolute;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  pointer-events: none;
+}
+
+.ocpp-brand svg {
+  display: block;
+  overflow: visible;
+}
+
+.ocpp-brand[data-mode="above"] {
+  right: 0;
+  /* Breathing room above the logo's ascender ("d"), growing with the title. */
+  bottom: calc(100% + 4cqw + var(--ocpp-title-size, 0.35) * 3cqw);
+  left: 0;
+}
+
+.ocpp-brand[data-mode="above"] svg {
+  width: auto;
+  max-width: 80%;
+  height: calc(var(--ocpp-title-size, 0.35) * 14.36cqw);
+}
+
+.ocpp-brand[data-mode="replace"] {
+  top: 0;
+  bottom: 0;
+  left: 10%;
+  width: 80%;
+}
+
+.ocpp-brand[data-mode="replace"] svg {
+  width: 100%;
+  height: calc(var(--ocpp-title-size, 1) * 100%);
+}
+
+/* Hidden only after our replacement is mounted (see title.ts). */
+[data-ocpp-replaced] > [data-slot="wordmark-box"] {
+  visibility: hidden;
+}
+
+/* --------------------------------------------------------------------------
+   Plugin pills in the sidebar footer (TitlebarItem in vertical-tabs mode).
+   The host draws dark stacked circles; here they are a quiet row of ghost icon
+   buttons like the rest of the sidebar, with the label as a tooltip. Applies to
+   every plugin's pill so they all match.
+   -------------------------------------------------------------------------- */
+[data-slot="vertical-tabs-footer"]:has(> [data-slot="titlebar-update"]) {
+  flex-direction: row !important;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px;
+  margin-top: 6px !important;
+  padding: 6px 2px 0;
+  border-top: 1px solid color-mix(in srgb, var(--v2-border-border-muted, #3a3a42) 70%, transparent);
+}
+
+/* The moved Settings button sits at the end of this row: keep the pills clear of it however many there are. */
+[data-slot="vertical-tabs-mount"]:has([data-action="vertical-tabs-settings"]) [data-slot="vertical-tabs-footer"]:has(> [data-slot="titlebar-update"]) {
+  padding-inline-end: 112px;
+}
+
+[data-slot="vertical-tabs-footer"] > [data-slot="titlebar-update"] {
+  width: 28px !important;
+  height: 28px !important;
+  align-self: auto !important;
+  background: transparent !important;
+  border-radius: 7px !important;
+}
+
+/* The host paints the button itself with an accent wash (`[data-slot=titlebar-update]>button`),
+   which is what made the grey squares. */
+[data-slot="vertical-tabs-footer"] > [data-slot="titlebar-update"] > button,
+[data-slot="vertical-tabs-footer"] > [data-slot="titlebar-update"]:hover > button {
+  justify-content: center !important;
+  overflow: visible !important;
+  color: var(--v2-icon-icon-muted, #a1a1aa) !important;
+  background: transparent !important;
+  background-color: transparent !important;
+  border-radius: 7px !important;
+  transition: color 0.15s ease, background-color 0.15s ease !important;
+}
+
+[data-slot="vertical-tabs-footer"] > [data-slot="titlebar-update"] > button:hover,
+[data-slot="vertical-tabs-footer"] > [data-slot="titlebar-update"] > button:focus-visible {
+  color: var(--v2-icon-icon-base, #e4e4e7) !important;
+  background-color: color-mix(in srgb, var(--v2-text-text-base, #fff) 9%, transparent) !important;
+}
+
+[data-slot="vertical-tabs-footer"] > [data-slot="titlebar-update"] > button[aria-pressed="true"] {
+  color: var(--v2-icon-icon-accent, #4da3e8) !important;
+  background-color: color-mix(in srgb, var(--v2-icon-icon-accent, #4da3e8) 18%, transparent) !important;
+}
+
+[data-slot="vertical-tabs-footer"] > [data-slot="titlebar-update"] svg {
+  width: 16px;
+  height: 16px;
+  opacity: 1 !important;
+}
+
+[data-slot="vertical-tabs-footer"] > [data-slot="titlebar-update"] > button > span:not([data-slot]) {
+  width: 28px !important;
+  height: 28px !important;
+}
+
+/* Tooltip above the button, so it never covers the neighbouring pill. */
+[data-slot="vertical-tabs-footer"] [data-slot="titlebar-update-label"] {
+  position: absolute;
+  bottom: calc(100% + 6px);
+  left: 0;
+  z-index: 40;
+  margin: 0 !important;
+  padding: 3px 8px;
+  color: var(--v2-text-text-base, #e8e8ed) !important;
+  background: var(--v2-background-bg-layer-01, #1c1c22);
+  border: 1px solid color-mix(in srgb, var(--v2-border-border-base, #555) 60%, transparent);
+  border-radius: 6px;
+  box-shadow: var(--v2-elevation-floating, 0 8px 24px rgba(0, 0, 0, 0.4));
+  pointer-events: none;
+  white-space: nowrap;
+  translate: none !important;
+  transform: none !important;
+  transition: opacity 0.12s ease !important;
+}
+
+[dir="rtl"] [data-slot="vertical-tabs-footer"] [data-slot="titlebar-update-label"] {
+  right: 0;
+  left: auto;
+}
+
+/* Settings moves from the top of the sidebar to the right end of the footer row,
+   level with the plugin pills. It stays the app's own button (its action, pressed
+   state and Ctrl+, shortcut); only its place changes. The mount is the positioned
+   box: its padding is 3px end and 10px bottom, plus the footer's 2px. */
+[data-slot="vertical-tabs-mount"]:has([data-slot="vertical-tabs-footer"]) [data-action="vertical-tabs-settings"] {
+  position: absolute !important;
+  inset-inline-end: 5px;
+  bottom: 10px;
+  z-index: 5;
+  width: auto !important;
+  height: 28px !important;
+  padding: 0 10px 0 8px !important;
+  border-radius: 7px !important;
+}
+
+[data-slot="vertical-tabs-mount"]:has([data-slot="vertical-tabs-footer"]) [data-action="vertical-tabs-settings"]:hover {
+  background-color: color-mix(in srgb, var(--v2-text-text-base, #fff) 9%, transparent);
+}
+
+/* The shortcut hint would widen the button over the pills on hover; the tooltip-free
+   footer keeps it to icon and label. */
+[data-slot="vertical-tabs-mount"]:has([data-slot="vertical-tabs-footer"]) [data-action="vertical-tabs-settings"] > div {
+  display: none !important;
+}
+
+/* ==========================================================================
+   Controls (quick panel + Settings page)
+   ========================================================================== */
+
+.ocpp {
+  --ocpp-text: var(--v2-text-text-base, #e8e8ed);
+  --ocpp-muted: var(--v2-text-text-muted, #a1a1aa);
+  --ocpp-faint: var(--v2-text-text-faint, #71717a);
+  --ocpp-line: color-mix(in srgb, var(--v2-border-border-base, #555) 55%, transparent);
+  --ocpp-well: color-mix(in srgb, var(--v2-text-text-base, #fff) 6%, transparent);
+  --ocpp-accent: var(--v2-icon-icon-accent, #4da3e8);
+}
+
+/* Segmented control */
+.ocpp-seg {
+  display: grid;
+  grid-template-columns: repeat(var(--ocpp-seg-count, 2), minmax(0, 1fr));
+  gap: 2px;
+  width: 100%;
+  padding: 2px;
+  background: var(--ocpp-well);
+  border: 1px solid var(--ocpp-line);
+  border-radius: 8px;
+}
+
+.ocpp-seg-item {
+  min-width: 0;
+  height: 26px;
+  padding: 0 8px;
+  overflow: hidden;
+  color: var(--ocpp-muted);
+  background: transparent;
+  border: 0;
+  border-radius: 6px;
+  font: inherit;
+  font-size: 12px;
+  font-weight: 500;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: color 0.15s ease, background 0.15s ease, box-shadow 0.15s ease;
+}
+
+.ocpp-seg-item:hover {
+  color: var(--ocpp-text);
+}
+
+.ocpp-seg-item[aria-checked="true"] {
+  color: var(--ocpp-text);
+  background: var(--v2-background-bg-layer-03, #34343c);
+  box-shadow: var(--v2-elevation-button-neutral, 0 1px 2px rgba(0, 0, 0, 0.35));
+}
+
+.ocpp-seg-item:focus-visible,
+.ocpp-chip:focus-visible,
+.ocpp-range:focus-visible {
+  outline: 2px solid color-mix(in srgb, var(--ocpp-accent) 70%, transparent);
+  outline-offset: 1px;
+}
+
+/* Slider */
+.ocpp-slider {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+}
+
+.ocpp-range {
+  --ocpp-fill: 50%;
+  flex: 1;
+  min-width: 0;
+  height: 18px;
+  margin: 0;
+  background: transparent;
+  cursor: pointer;
+  appearance: none;
+  -webkit-appearance: none;
+}
+
+.ocpp-range::-webkit-slider-runnable-track {
+  height: 4px;
+  border-radius: 999px;
+  background: linear-gradient(
+    to right,
+    var(--ocpp-accent) 0 var(--ocpp-fill),
+    color-mix(in srgb, var(--v2-text-text-base, #fff) 14%, transparent) var(--ocpp-fill) 100%
+  );
+}
+
+.ocpp-range::-webkit-slider-thumb {
+  width: 14px;
+  height: 14px;
+  margin-top: -5px;
+  background: #fff;
+  border: 0;
+  border-radius: 50%;
+  box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.18), 0 1px 3px rgba(0, 0, 0, 0.4);
+  transition: transform 0.12s ease;
+  -webkit-appearance: none;
+}
+
+.ocpp-range:hover::-webkit-slider-thumb,
+.ocpp-range:active::-webkit-slider-thumb {
+  transform: scale(1.15);
+}
+
+.ocpp-out {
+  display: inline-flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 1px;
+  min-width: 46px;
+  color: var(--ocpp-muted);
+  font-size: 11.5px;
+  font-variant-numeric: tabular-nums;
+  text-align: end;
+}
+
+/* The value doubles as a field: type a number to jump straight to it. */
+.ocpp-num {
+  width: 3.4ch;
+  padding: 2px 3px;
+  color: inherit;
+  font: inherit;
+  font-variant-numeric: inherit;
+  text-align: end;
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: 5px;
+  appearance: none;
+  transition: color 0.15s ease, background 0.15s ease, border-color 0.15s ease;
+}
+
+.ocpp-num:hover {
+  color: var(--ocpp-text);
+  border-color: var(--ocpp-line);
+}
+
+.ocpp-num:focus {
+  color: var(--ocpp-text);
+  background: var(--v2-background-bg-layer-02, rgba(255, 255, 255, 0.06));
+  border-color: color-mix(in srgb, var(--ocpp-accent) 55%, transparent);
+  outline: none;
+}
+
+/* Chips (shark species) */
+.ocpp-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.ocpp-chip {
+  height: 26px;
+  padding: 0 10px;
+  color: var(--ocpp-muted);
+  background: transparent;
+  border: 1px solid var(--ocpp-line);
+  border-radius: 999px;
+  font: inherit;
+  font-size: 12px;
+  cursor: pointer;
+  transition: color 0.15s ease, background 0.15s ease, border-color 0.15s ease;
+}
+
+.ocpp-chip:hover {
+  color: var(--ocpp-text);
+}
+
+.ocpp-chip[aria-pressed="true"] {
+  color: var(--ocpp-text);
+  background: color-mix(in srgb, var(--ocpp-accent) 16%, transparent);
+  border-color: color-mix(in srgb, var(--ocpp-accent) 55%, transparent);
+}
+
+/* Typeface chips preview their own font. */
+.ocpp-chip[data-font="blocks"] {
+  font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  text-transform: lowercase;
+}
+
+.ocpp-chip[data-font="sans"] {
+  font-weight: 700;
+}
+
+.ocpp-chip[data-font="mono"] {
+  font-family: var(--font-family-mono, ui-monospace), ui-monospace, Consolas, monospace;
+}
+
+.ocpp-chip[data-font="serif"] {
+  font-family: Georgia, "Times New Roman", serif;
+  font-style: italic;
+}
+
+.ocpp-chip[data-font="heavy"] {
+  font-family: "Segoe UI Black", "Arial Black", Impact, sans-serif;
+  font-weight: 900;
+}
+
+.ocpp-text {
+  width: 100%;
+}
+
+.ocpp-text > * {
+  width: 100%;
+}
+
+/* Wallpaper */
+.ocpp-wall {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  width: 100%;
+}
+
+.ocpp-wall-card {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  padding: 6px;
+  background: var(--ocpp-well);
+  border: 1px solid var(--ocpp-line);
+  border-radius: 10px;
+}
+
+.ocpp-wall-card.is-empty {
+  border-style: dashed;
+}
+
+.ocpp-thumb {
+  width: 72px;
+  height: 44px;
+  flex: none;
+  object-fit: cover;
+  border-radius: 6px;
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--v2-text-text-base, #fff) 8%, transparent);
+}
+
+.ocpp-thumb.is-empty {
+  background:
+    repeating-linear-gradient(135deg, transparent 0 6px, color-mix(in srgb, var(--v2-text-text-base, #fff) 6%, transparent) 6px 7px);
+}
+
+.ocpp-wall-info {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.ocpp-wall-name {
+  overflow: hidden;
+  color: var(--ocpp-text);
+  font-size: 12.5px;
+  font-weight: 500;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ocpp-wall-size {
+  color: var(--ocpp-faint);
+  font-size: 11px;
+}
+
+.ocpp-wall-actions {
+  display: flex;
+  gap: 6px;
+}
+
+.ocpp-error {
+  margin: 0;
+  color: var(--v2-state-fg-danger, #ff6b6b);
+  font-size: 11.5px;
+}
+
+.ocpp-note {
+  margin: 4px 0 0;
+  padding: 8px 10px;
+  color: var(--ocpp-muted);
+  background: var(--ocpp-well);
+  border-radius: 8px;
+  font-size: 11.5px;
+  line-height: 1.45;
+}
+
+.ocpp-note.is-warn {
+  color: var(--v2-text-text-base, #fff);
+  background: color-mix(in srgb, var(--v2-state-fg-warning, #e8b85b) 14%, transparent);
+}
+
+/* --------------------------------------------------------------------------
+   Quick panel
+   -------------------------------------------------------------------------- */
+#oc-pond-panel {
+  position: fixed;
+  right: 16px;
+  bottom: 16px;
+  z-index: 2147483003;
+  display: flex;
+  flex-direction: column;
+  width: 340px;
+  max-height: min(640px, calc(100dvh - 72px));
+  overflow: hidden;
+  color: var(--ocpp-text);
+  background: color-mix(in srgb, var(--v2-background-bg-layer-01, #17171c) 86%, transparent);
+  border: 1px solid color-mix(in srgb, var(--v2-text-text-base, #fff) 10%, transparent);
+  border-radius: 14px;
+  box-shadow:
+    var(--v2-elevation-floating, 0 24px 70px rgba(0, 0, 0, 0.48)),
+    0 30px 80px -30px rgba(0, 0, 0, 0.6),
+    inset 0 1px 0 color-mix(in srgb, var(--v2-text-text-base, #fff) 7%, transparent);
+  backdrop-filter: blur(24px) saturate(1.25);
+  -webkit-backdrop-filter: blur(24px) saturate(1.25);
+  font: 13px/1.4 var(--font-family-sans, -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif);
+  user-select: none;
+  transform-origin: bottom right;
+  animation: ocpp-in 0.18s cubic-bezier(0.2, 0.9, 0.3, 1.1);
+}
+
+/* Light themes: a brighter sheet with a white top edge and a soft shadow, and the
+   selected segment as a raised white key instead of a grey slab. */
+html[data-color-scheme="light"] #oc-pond-panel {
+  background: color-mix(in srgb, var(--v2-background-bg-base, #fff) 90%, transparent);
+  border-color: color-mix(in srgb, var(--v2-text-text-base, #000) 10%, transparent);
+  box-shadow:
+    0 0 0 0.5px rgb(0 0 0 / 0.06),
+    0 12px 32px -8px rgb(0 0 0 / 0.16),
+    0 30px 80px -30px rgb(0 0 0 / 0.2),
+    inset 0 1px 0 rgb(255 255 255 / 0.8);
+}
+
+/* While a Sections slider is being dragged, blurred backdrops above the changing
+   surface are switched off. The compositor would otherwise recompute each one for
+   every tick, which is what made the material trail behind the thumb. */
+html.ocpp-dragging #oc-pond-panel,
+html.ocpp-dragging .settings-screen,
+html.ocpp-dragging :is([data-component="composer"], .sc-composer),
+html.ocpp-dragging :is([data-component="menu-v2-content"], [data-slot="dialog-container"]),
+html.ocpp-dragging [data-slot="vertical-tabs-peek-surface"],
+html.ocpp-dragging [data-session-title] > div,
+html.ocpp-dragging :is([data-component="composer-suggestions"], [data-component="home-session-search-panel"], [data-floating-overlay], [role="status"][class*="elevation"], [class*="elevation-floating"]) {
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+}
+
+/* Without the frost the panel must stay readable: keep it nearly solid for the drag. */
+html.ocpp-dragging #oc-pond-panel {
+  background: color-mix(in srgb, var(--v2-background-bg-layer-01, #17171c) 96%, transparent);
+}
+
+html[data-color-scheme="light"].ocpp-dragging #oc-pond-panel {
+  background: color-mix(in srgb, var(--v2-background-bg-base, #fff) 98%, transparent);
+}
+
+html[data-color-scheme="light"] .ocpp-seg-item[aria-checked="true"] {
+  background: var(--v2-background-bg-base, #fff);
+  box-shadow: 0 0 0 0.5px rgb(0 0 0 / 0.1), 0 1px 2px rgb(0 0 0 / 0.12);
+}
+
+html[data-color-scheme="light"] .ocpp {
+  --ocpp-well: color-mix(in srgb, var(--v2-text-text-base, #000) 5%, transparent);
+}
+
+@keyframes ocpp-in {
+  from {
+    opacity: 0;
+    transform: translateY(6px) scale(0.98);
+  }
+}
+
+.ocpp-head {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 8px 6px 14px;
+}
+
+.ocpp-mark {
+  display: grid;
+  width: 22px;
+  height: 22px;
+  place-items: center;
+  color: var(--ocpp-accent);
+  background: color-mix(in srgb, var(--ocpp-accent) 15%, transparent);
+  border-radius: 6px;
+}
+
+.ocpp-title {
+  flex: 1;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.ocpp-tabs {
+  flex: none;
+  padding: 4px 14px 8px;
+}
+
+.ocpp-body {
+  flex: 1;
+  min-height: 0;
+  padding: 0 14px 12px;
+  overflow-y: auto;
+  scrollbar-width: thin;
+  scrollbar-color: var(--ocpp-line) transparent;
+}
+
+.ocpp-group + .ocpp-group {
+  margin-top: 6px;
+  padding-top: 10px;
+  border-top: 1px solid color-mix(in srgb, var(--ocpp-line) 70%, transparent);
+}
+
+.ocpp-group-title {
+  margin: 4px 0 6px;
+  color: var(--ocpp-faint);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.ocpp-field {
+  display: grid;
+  grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.25fr);
+  gap: 12px;
+  align-items: center;
+  min-height: 34px;
+  padding: 3px 0;
+}
+
+.ocpp-field.is-stack {
+  grid-template-columns: minmax(0, 1fr);
+  gap: 7px;
+  padding: 5px 0 8px;
+}
+
+.ocpp-field-text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.ocpp-field-title {
+  overflow: hidden;
+  font-size: 12.5px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ocpp-field-desc {
+  color: var(--ocpp-faint);
+  font-size: 11.5px;
+  line-height: 1.35;
+}
+
+.ocpp-field-control {
+  display: flex;
+  justify-content: flex-end;
+  min-width: 0;
+}
+
+.ocpp-foot {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 6px 8px 8px 14px;
+  border-top: 1px solid color-mix(in srgb, var(--ocpp-line) 70%, transparent);
+}
+
+.ocpp-foot > :last-child {
+  flex: none;
+  white-space: nowrap;
+}
+
+.ocpp-foot-hint {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  color: var(--ocpp-faint);
+  font-size: 10.5px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* --------------------------------------------------------------------------
+   Settings page
+   -------------------------------------------------------------------------- */
+.ocpp-settings {
+  display: contents;
+}
+
+.ocpp-settings-control {
+  display: flex;
+  justify-content: flex-end;
+  width: 240px;
+  /* Bounded by the settings column, not the window, so narrow settings never truncate the options. */
+  max-width: 100%;
+}
+
+.ocpp-settings-control.is-wide {
+  width: 340px;
+}
+
+.ocpp-settings .ocpp-note {
+  margin: 0 0 16px;
+}
+
+@media (max-width: 480px) {
+  #oc-pond-panel {
+    right: 8px;
+    bottom: 8px;
+    width: calc(100vw - 16px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  #oc-pond-panel {
+    animation: none;
+  }
+}
+
+/* ==========================================================================
+   Side panel controls (side-controls.tsx): DeepSeek Harness's split and maximize.
+   ========================================================================== */
+
+.ocx-side-controls {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+}
+
+/* Split: the host's split pane, which stacks under the first one, sits beside it as a second column once the region
+   has room for two. The columns are sized by the divider below (inline flex-grow), so the row-height handle hides. */
+#review-panel [data-slot="session-review-content"] {
+  container: ocx-side / inline-size;
+}
+
+@container ocx-side (min-width: 560px) {
+  #review-panel div:has(> [data-slot="session-side-pane"][data-pane="side"] ~ [data-slot="session-side-pane"][data-pane="split"]) {
+    flex-direction: row;
+  }
+
+  #review-panel [data-slot="session-side-pane"][data-pane="side"]:has(~ [data-slot="session-side-pane"][data-pane="split"]),
+  #review-panel [data-slot="session-side-pane"][data-pane="side"] ~ [data-slot="session-side-pane"][data-pane="split"] {
+    flex: 1 1 0;
+    min-width: 0;
+  }
+
+  #review-panel [data-slot="session-side-pane"][data-pane="side"] ~ [data-slot="session-side-pane"][data-pane="split"] {
+    height: auto !important;
+    border-top-width: 0;
+  }
+
+  #review-panel [data-slot="session-side-pane"][data-pane="side"] ~ [data-slot="session-side-pane"][data-pane="split"] > div:has(> [data-component="resize-handle"]) {
+    display: none;
+  }
+}
+
+/* Stacked (too narrow for columns): the host's own sizing, whatever the divider last set. Only while both panes
+   exist: once one is left alone the host gives it flex-1, and forcing the lower pane to grow by 0 would collapse it
+   to a black strip after the upper tab closes. */
+@container ocx-side (max-width: 559.98px) {
+  #review-panel
+    [data-slot="session-side-pane"][data-pane="side"]:has(~ [data-slot="session-side-pane"][data-pane="split"]) {
+    flex-grow: 1 !important;
+  }
+
+  #review-panel
+    [data-slot="session-side-pane"][data-pane="side"]
+    ~ [data-slot="session-side-pane"][data-pane="split"] {
+    flex-grow: 0 !important;
+  }
+
+  #review-panel .ocx-split-divider {
+    display: none;
+  }
+}
+
+/* DeepSeek Harness's divider: no layout room, a 0.5px hairline on the seam, an 8px target reaching 4px over each
+   column, and a 1px grip that fades in on hover, deepest at its middle. */
+.ocx-split-divider {
+  position: absolute;
+  z-index: 20;
+  inset-block: 0;
+  inset-inline-start: 0;
+  width: 0;
+  cursor: col-resize;
+  touch-action: none;
+  outline: none;
+}
+
+.ocx-split-divider::before,
+.ocx-split-divider::after {
+  content: "";
+  position: absolute;
+  inset-block: 0;
+}
+
+.ocx-split-divider::before {
+  inset-inline-start: -0.25px;
+  width: 0.5px;
+  background: var(--v2-border-border-base, rgb(128 128 128 / 0.3));
+}
+
+.ocx-split-divider::after {
+  inset-inline: -4px;
+  opacity: 0;
+  background: linear-gradient(to bottom, transparent, var(--v2-text-text-muted, rgb(160 160 160)) 50%, transparent) center / 1px 100% no-repeat;
+  transition: opacity 120ms ease-out;
+}
+
+@media (hover: hover) {
+  .ocx-split-divider:hover::after {
+    opacity: 1;
+  }
+}
+
+.ocx-split-divider[data-dragging]::after,
+.ocx-split-divider:focus-visible::after {
+  opacity: 1;
+}
+
+/* While dragging: the column cursor everywhere, and no text selection or frame swallowing the pointer. */
+html[data-ocx-split-resizing],
+html[data-ocx-split-resizing] * {
+  cursor: col-resize !important;
+  user-select: none !important;
+}
+
+html[data-ocx-split-resizing] iframe,
+html[data-ocx-split-resizing] webview {
+  pointer-events: none;
+}
+
+/* Maximize: the side region takes the conversation's room. The conversation keeps its box out of flow, hidden, so its
+   timeline neither re-measures nor loses its scroll, and it is back the moment the panel restores. */
+@media (min-width: 768px) {
+  [data-pane-row][data-ocx-side-max]:has(#review-panel[aria-hidden="false"]) > [data-slot="session-chat-panel"] {
+    position: absolute !important;
+    inset-block: 0;
+    inset-inline-start: 0;
+    visibility: hidden;
+    pointer-events: none;
+  }
+
+  [data-pane-row][data-ocx-side-max] #review-panel [data-slot="session-review-content"] {
+    width: 100% !important;
+  }
+}

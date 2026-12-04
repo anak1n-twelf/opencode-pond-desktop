@@ -1,0 +1,43 @@
+{
+  "name": "opencode-pond-desktop",
+  "version": "1.0.0",
+  "description": "ASCII Pond for OpenCode Desktop: koi, sharks, wallpapers and translucent surfaces behind the app shell.",
+  "private": true,
+  "type": "module",
+  "license": "MIT",
+  "author": "Anak1n (TWELF Tech and Design)",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/anak1n-twelf/opencode-pond-desktop.git"
+  },
+  "keywords": [
+    "opencode",
+    "opencode-desktop",
+    "plugin",
+    "ascii",
+    "wallpaper",
+    "koi",
+    "sharks"
+  ],
+  "engines": {
+    "node": ">=20"
+  },
+  "exports": {
+    "./gui-experimental": "./dist/gui-experimental.cjs"
+  },
+  "scripts": {
+    "build": "vite build",
+    "watch": "vite build --watch",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@opencode/plugin": "2.4.1"
+  },
+  "devDependencies": {
+    "@types/node": "^24.0.0",
+    "solid-js": "^1.9.0",
+    "typescript": "^5.9.0",
+    "vite": "^7.0.0",
+    "vite-plugin-solid": "^2.11.0"
+  }
+}
