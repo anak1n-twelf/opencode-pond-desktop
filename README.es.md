@@ -80,8 +80,8 @@ nombre como tooltip.
 1. Clona el repo fuera de la instalación de OpenCode y compílalo:
 
    ```powershell
-   git clone https://github.com/anak1n-twelf/opencode-pond-desktop.git D:\Opencode\opencode-pond-desktop
-   cd D:\Opencode\opencode-pond-desktop
+   git clone https://github.com/anak1n-twelf/opencode-pond-desktop.git %USERPROFILE%\opencode-pond-desktop
+   cd %USERPROFILE%\opencode-pond-desktop
    npm install
    npm run build
    ```
@@ -89,7 +89,7 @@ nombre como tooltip.
 2. Añade la carpeta a `opencode.jsonc`:
 
    ```jsonc
-   "plugins": ["D:/Opencode/opencode-pond-desktop"]
+   "plugins": ["C:/Users/you/opencode-pond-desktop"]
    ```
 
 3. Activa **ASCII Pond** en Settings › Extensions › Plugins y recarga la app.
